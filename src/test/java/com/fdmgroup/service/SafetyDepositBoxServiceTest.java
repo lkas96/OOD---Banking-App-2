@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -185,7 +188,85 @@ public class SafetyDepositBoxServiceTest {
 		
 	}
 	
+	@Test
+	void testTwoThreadsNoWaiting() throws InterruptedException {
+		SafetyDepositBoxService service1 = SafetyDepositBoxService.getInstance();
+		service1.setNumberOfSafetyDepositBoxes(2);
+		
+		CountDownLatch latch = new CountDownLatch(2);
+		AtomicBoolean thread1Waited = new AtomicBoolean(false);
+		AtomicBoolean thread2Waited = new AtomicBoolean(false);
+
+		Runnable task = () -> {
+			long start = System.currentTimeMillis();
+			SafetyDepositBox box = service1.allocateSafetyDepositBox();
+			long waited = System.currentTimeMillis() - start;
+			if (waited > 100) { // waited longer than 100ms
+				if (Thread.currentThread().getName().equals("T1")) thread1Waited.set(true);
+				else thread2Waited.set(true);
+			}
+			try { Thread.sleep(5000); } catch (InterruptedException e) {}
+			service1.releaseSafetyDepositBox(box);
+			latch.countDown();
+		};
+
+		Thread t1 = new Thread(task, "T1");
+		Thread t2 = new Thread(task, "T2");
+
+		t1.start();
+		t2.start();
+		latch.await();
+
+		assertFalse(thread1Waited.get(), "Thread 1 should not have waited.");
+		assertFalse(thread2Waited.get(), "Thread 2 should not have waited.");
+	}
 	
+	@Test
+	void testThreeThreadsWaiting() throws InterruptedException {
+		SafetyDepositBoxService service = SafetyDepositBoxService.getInstance();
+		service.setNumberOfSafetyDepositBoxes(2);
+
+		CountDownLatch latch = new CountDownLatch(3);
+		AtomicLong t3WaitTime = new AtomicLong(0);
+
+		Runnable task1 = () -> {
+			SafetyDepositBox box = service.allocateSafetyDepositBox();
+			try { Thread.sleep(5000); } catch (InterruptedException e) {}
+			service.releaseSafetyDepositBox(box);
+			latch.countDown();
+		};
+
+		Runnable task2 = () -> {
+			SafetyDepositBox box = service.allocateSafetyDepositBox();
+			try { Thread.sleep(5000); } catch (InterruptedException e) {}
+			service.releaseSafetyDepositBox(box);
+			latch.countDown();
+		};
+
+		Runnable task3 = () -> {
+			long start = System.currentTimeMillis();
+			SafetyDepositBox box = service.allocateSafetyDepositBox();
+			long waited = System.currentTimeMillis() - start;
+			t3WaitTime.set(waited);
+			try { Thread.sleep(2000); } catch (InterruptedException e) {}
+			service.releaseSafetyDepositBox(box);
+			latch.countDown();
+		};
+
+		Thread t1 = new Thread(task1, "T1");
+		Thread t2 = new Thread(task2, "T2");
+		Thread t3 = new Thread(task3, "T3");
+
+		t1.start();
+		t2.start();
+
+		Thread.sleep(200);
+
+		t3.start();
+		latch.await();
+
+		assertTrue(t3WaitTime.get() >= 4500, "Thread 3 should have waited at least ~5 seconds before acquiring a box. Actual wait: " + t3WaitTime.get() + " ms");
+	}
 	
 	
 
