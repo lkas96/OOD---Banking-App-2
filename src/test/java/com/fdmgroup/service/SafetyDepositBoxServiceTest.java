@@ -3,6 +3,7 @@ package com.fdmgroup.service;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -112,5 +113,80 @@ public class SafetyDepositBoxServiceTest {
 		assertEquals(2, service1.getNumberOfAvailableSafetyDepositBoxes(),"4 boxes total, 2 unavailable, 2 available/unalloted.");
 		
 	}
+	
+	@Test
+	void test_ReleaseSafetyDepositBox_Should_Return_False() {
+		SafetyDepositBoxService service1 = SafetyDepositBoxService.getInstance();
+		service1.setNumberOfSafetyDepositBoxes(1);
+		
+		SafetyDepositBox sdb1 = service1.allocateSafetyDepositBox();
+		service1.releaseSafetyDepositBox(sdb1);
+		
+		assertEquals(false, sdb1.isAlloted(), "Returns false, successful un-allotment.");
+		
+	}
+	
+	@Test
+	void test_GetNumberOfAvailableSafetyDepositBoxes_3_out_5() {
+		
+		SafetyDepositBoxService service1 = SafetyDepositBoxService.getInstance();
+		service1.setNumberOfSafetyDepositBoxes(5);
+		
+		SafetyDepositBox sdb1 = service1.allocateSafetyDepositBox();
+		SafetyDepositBox sdb2 = service1.allocateSafetyDepositBox();
+		SafetyDepositBox sdb3 = service1.allocateSafetyDepositBox();
+		SafetyDepositBox sdb4 = service1.allocateSafetyDepositBox();
+		SafetyDepositBox sdb5 = service1.allocateSafetyDepositBox();
+		
+		sdb1.setAlloted(false);
+		sdb3.setAlloted(false);
+		sdb5.setAlloted(false);
+		
+		int actualAvailable = service1.getNumberOfAvailableSafetyDepositBoxes();
+		
+		assertEquals(3, actualAvailable, "Returns 3 correctly, 3 out of 5 were unalloted.");
+		
+	}
+	
+	@Test
+	void test_GetReleasedSafetyDepositBox() {
+		
+		SafetyDepositBoxService service1 = SafetyDepositBoxService.getInstance();
+		service1.setNumberOfSafetyDepositBoxes(3);
+		
+		SafetyDepositBox sdb1 = service1.allocateSafetyDepositBox();
+		SafetyDepositBox sdb2 = service1.allocateSafetyDepositBox();
+		SafetyDepositBox sdb3 = service1.allocateSafetyDepositBox();
+		
+		sdb1.setId(111);
+		sdb2.setId(222);
+		sdb3.setId(333);
+		
+		service1.releaseSafetyDepositBox(sdb2);
+		service1.releaseSafetyDepositBox(sdb3);
+		
+		Optional<SafetyDepositBox> actual = service1.getReleasedSafetyDepositBox();
+		
+		assertEquals(sdb2.getId(), actual.get().getId(), "DepositBox 2 and 3 is freed, should return first freed available one with is Box 2.");
+		
+	}
+	
+	@Test
+	void test_getSafetyDepositBoxes() {
+		
+		SafetyDepositBoxService service1 = SafetyDepositBoxService.getInstance();
+		service1.setNumberOfSafetyDepositBoxes(3);
+		
+		SafetyDepositBox sdb1 = service1.allocateSafetyDepositBox();
+		SafetyDepositBox sdb2 = service1.allocateSafetyDepositBox();
+		SafetyDepositBox sdb3 = service1.allocateSafetyDepositBox();
+		
+		assertEquals(3, service1.getSafetyDepositBoxes().size(), "Expected 3, list size returns 3.");
+		
+	}
+	
+	
+	
+	
 
 }

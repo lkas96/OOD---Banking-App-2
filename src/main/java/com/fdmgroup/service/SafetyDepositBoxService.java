@@ -76,7 +76,7 @@ public class SafetyDepositBoxService {
 		return null;
 	}
 
-	public synchronized void releaseSafetyDpositBox(SafetyDepositBox sdb) {
+	public synchronized void releaseSafetyDepositBox(SafetyDepositBox sdb) {
 		boolean allotmentStatus = sdb.isAlloted();
 
 		if (allotmentStatus == true) {
